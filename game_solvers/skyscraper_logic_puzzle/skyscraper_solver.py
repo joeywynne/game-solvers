@@ -80,6 +80,11 @@ def value_in_group_has_one_possible_square(board: Board) -> bool:
 def if_rule_try_the_options(board: Board) -> bool:
     """If we have a rule and squares available - try all options."""
     updated = False
+    log_msg = (
+        "Rule expects us to see {} buildings in {} number {} when looking {}. "
+        "If the Square at {}  was: {} ,this would be a contradiction. "
+        "Remove this from the square options."
+    )
     for direction, rules in board.visible_buildings.items():
         for idx, rule in enumerate(rules):
             if rule == 0:
@@ -94,10 +99,13 @@ def if_rule_try_the_options(board: Board) -> bool:
             
             for id, option in valid_options.items():
                 square = group[id]
+                print(square)
                 if square.sub_values != list(option):
                     updated = True
-                    # TODO improve this log message (detail)
-                    LOG.info("Updating group with valid options")
+                    group_type = "column" if "top" in direction else "row"
+                    group_idx = square.coords[0] if group_type == "row" else square.coords[1]
+                    invalid_options = [s for s in square.sub_values if s not in list(option)]
+                    LOG.info(log_msg.format(rule, group_type, group_idx, direction, square.coords, invalid_options))
                     square.sub_values = list(option)
     return updated
 
