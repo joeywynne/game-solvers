@@ -99,7 +99,6 @@ def if_rule_try_the_options(board: Board) -> bool:
             
             for id, option in valid_options.items():
                 square = group[id]
-                print(square)
                 if square.sub_values != list(option):
                     updated = True
                     group_type = "column" if "top" in direction else "row"
@@ -173,9 +172,9 @@ def buildings_seen_limits_max_square_value(board: Board) -> None:
 
 
 if __name__ == "__main__":
-    for csv_path in SKYSCRAPER_PUZZLES_PATH.iterdir():
+    for csv_path in (SKYSCRAPER_PUZZLES_PATH / "brainbashers").iterdir():
         LOG.info(f"Solving board: {csv_path}")
         board = read_board(csv_path)
         solved = solve_board(board)
-        if not solved:
-            board.display(solved)
+        board.display(solved)
+        

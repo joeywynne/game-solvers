@@ -70,45 +70,6 @@ def get_sporcle_puzzle_links(base_url: Path, search_str: str) -> list[str]:
 
         page += 1
 
-def clean_square_colours(squares: dict) -> dict:
-    """Clean up the colour values for the squares.
-    
-    All to RGBA format
-    Combine similar colours
-    """
-    # Convert to RGBA
-    squares = {
-        k : to_rgba(v) for k, v in squares.items()
-    }
-
-    unique_colours = set(squares.values())
-    colour_mapping = {}
-    for cols in combinations(unique_colours, 2):
-        distance = sum(abs(cols[0][i] - cols[1][i]) for i in range(3)) # ignore channel a
-        if distance < COLOUR_SIMILARITY_THRESH:
-            # Replace the second with the first
-            colour_mapping[cols[1]] = cols[0]
-
-    return {
-        k : colour_mapping[v] if v in colour_mapping else v
-        for k, v in squares.items()
-    }
-
-def to_rgba(hex_code: str) -> tuple[int]:
-    pattern = r"rgba?\((\d*),(\d*),(\d*),?(0.\d*)?\)"
-    match = re.search(pattern, hex_code, re.DOTALL)
-    if match:
-        groups = match.groups()
-        if len(groups) == 4:
-            r, g, b, a = groups
-            return (int(r), int(g), int(b), float(a))
-        else:
-            r, g, b = groups
-        return (r, g, b, 1)
-    h = hex_code.lstrip("#")
-    rgb = tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
-    return (rgb[0], rgb[1], rgb[2], 1)
-
 
 def save_grid_as_csv(grid: np.ndarray, csv_path_end: Path) -> None:
     df = pd.DataFrame(grid)
