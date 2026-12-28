@@ -17,5 +17,7 @@ setup(
         "rich==14.1.0",
         "tqdm==4.67.1",
         "setuptools==80.9.0",
+        "kagglehub==1.0.4",
+        "python-dotenv==1.2.5",
     ],
 )
