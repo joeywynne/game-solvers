@@ -2,7 +2,6 @@ from board import read_board, Board, Square
 import numpy as np
 from game_solvers.logger import LOG
 from game_solvers.sporcle_parser import DOWNLOAD_BASE_PATH
-from pathlib import Path
 from itertools import product
 
 
@@ -11,6 +10,7 @@ SKYSCRAPER_PUZZLES_PATH = DOWNLOAD_BASE_PATH / "skyscraper_logic_puzzles"
 def solve_board(board: Board) -> bool:
     """Main loop to solve the board."""
     # Rules to run once
+    handle_starting_values(board)
     buildings_seen_limits_max_square_value(board)
 
     while board.is_live:
@@ -30,6 +30,13 @@ def solve_board(board: Board) -> bool:
 
     return board.is_solved
 
+def handle_starting_values(board: Board):
+    """Handle any starting values in our board"""
+    for row in board.board_state:
+        for square in row:
+            print(square)
+            if square.shape_value != 0:
+                board.assign_value(square.coords, square.shape_value)
 
 def square_has_one_possible_value(board: Board) -> bool:
     """If a square only has one possible value, assign it."""
@@ -172,7 +179,7 @@ def buildings_seen_limits_max_square_value(board: Board) -> None:
 
 
 if __name__ == "__main__":
-    for csv_path in (SKYSCRAPER_PUZZLES_PATH / "brainbashers").iterdir():
+    for csv_path in SKYSCRAPER_PUZZLES_PATH.glob("**/*.csv"):
         LOG.info(f"Solving board: {csv_path}")
         board = read_board(csv_path)
         solved = solve_board(board)

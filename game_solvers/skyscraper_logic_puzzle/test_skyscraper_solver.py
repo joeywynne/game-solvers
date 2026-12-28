@@ -36,9 +36,10 @@ def main():
     start = time.time()
     unsolved = []
     with progress_bar as p:
-        task = p.add_task("Solving...", total=len(list(SKYSCRAPER_PUZZLES_PATH.iterdir())))
+        task = p.add_task("Solving...", total=len(list(SKYSCRAPER_PUZZLES_PATH.glob("**/*.csv"))))
 
-        for file_path in SKYSCRAPER_PUZZLES_PATH.iterdir():
+        for file_path in SKYSCRAPER_PUZZLES_PATH.glob("**/*.csv"):
+            print(file_path)
             board = read_board(file_path)
             solved = solve_board(board)
 
@@ -64,6 +65,7 @@ def main():
         print("Failures were:")
         for file_name in unsolved:
             print(file_name)
+        print()
 
 
 if __name__ == "__main__":

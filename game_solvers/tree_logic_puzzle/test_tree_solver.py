@@ -34,6 +34,7 @@ progress_bar = Progress(
 
 def main():
     start = time.time()
+    unsolved = []
     with progress_bar as p:
         task = p.add_task("Solving...", total=len(list(TREE_PUZZLES_PATH.iterdir())))
 
@@ -45,6 +46,7 @@ def main():
                 score_count["solved"] += 1
             else:
                 score_count["failed"] += 1
+                unsolved.append(board.name)
 
             p.advance(task)
 
@@ -57,6 +59,12 @@ def main():
     print(f"Failed: {score_count["failed"]} ({100 * score_count["failed"] / total_tests :2f}%)")
     print()
     print(f"Tests ran in: {end - start} seconds")
+    print()
+    if unsolved:
+        print("Failures were:")
+        for file_name in unsolved:
+            print(file_name)
+        print()
 
 
 if __name__ == "__main__":
