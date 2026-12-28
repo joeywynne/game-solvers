@@ -52,6 +52,7 @@ def get_sudoku_by_difficulty(
         for chunk in pd.read_csv(
             DEFAULT_SUDOKU_FILE,
             usecols=["puzzle", "solution", "difficulty"],
+            dtype={"puzzle": str, "solution": str},
             chunksize=50_000,
         ):
             score = chunk["difficulty"]

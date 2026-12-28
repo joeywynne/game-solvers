@@ -1,8 +1,5 @@
-from time import perf_counter
-
 import numpy as np
 
-from game_solvers.sudoku.display import display_sudoku, display_sudoku_options
 from game_solvers.sudoku.readers import get_sudoku_by_difficulty
 
 
@@ -16,18 +13,23 @@ def sub_grids(board: np.ndarray) -> list[np.ndarray]:
 
 
 def get_possible_values(board: np.ndarray) -> np.ndarray:
+    row_sets = [set(row) for row in board]
+    col_sets = [set(col) for col in board.T]
+    box_sets = [set(box.ravel()) for box in sub_grids(board)]
+    digits = set(range(1, 10))
+    
     options = np.empty(board.shape, dtype=object)
-    for index in np.ndindex(options.shape):
-        options[index] = []
+    for row, col in np.ndindex(board.shape):
+        value = board[row, col]
+        if value != 0:
+            options[row, col] = {value}
 
-    for j, row in enumerate(board):
-        for i, value in enumerate(row):
-            if value != 0:
-                options[(j, i)] = {value}
-                continue
-
-            impossible_values = get_blocking_values(board, j, i)
-            options[(j, i)] = set(range(1, 10)) - impossible_values
+        else:
+            box = (row // 3) * 3 + col // 3
+            options[row, col] = (
+                digits - row_sets[row] - col_sets[col] - box_sets[box]
+            )
+        
     return options
 
 
@@ -37,15 +39,6 @@ def get_subgrid_values(board:np.ndarray, row: int, col: int) -> set:
     return set(
         board[sg_row: sg_row + 3, sg_col: sg_col + 3].ravel()
     )
-
-
-def get_blocking_values(board: np.ndarray, row: int, col: int) -> set[int]:
-    """Return a set of values that cannot be placed at the given position."""
-    row_vals = set(board[row, :])
-    col_vals = set(board[:, col])
-    sub_grid_vals = get_subgrid_values(board, row, col)
-    return row_vals.union(col_vals).union(sub_grid_vals) - {0}
-
 
 def one_value_options(board: np.ndarray, options: np.ndarray) -> np.ndarray:
     altered = False
@@ -89,10 +82,6 @@ def solve_sudoku(board: np.ndarray) -> np.ndarray:
         # Subgrids
         for sg_idx, subgrid in enumerate(sub_grids(option_grid)):
             for value in range(1, 10):
-                sg_internal_idx = value_in_exactly_one_option(value, subgrid)
-                # Subgrids
-        for sg_idx, subgrid in enumerate(sub_grids(option_grid)):
-            for value in range(1, 10):
                 sg_internal_idx = value_in_exactly_one_option(value, subgrid.ravel())
                 if sg_internal_idx is None:
                     continue
@@ -117,31 +106,21 @@ def value_in_exactly_one_option(value: int, options: list[set]) -> int | None:
     if sum(value_in_options) == 1:
         return value_in_options.index(True)
 
+
 if __name__ == "__main__":
     solved_count = 0
     count = 0
-    total_solve_time = 0.0
-    run_start = perf_counter()
     for count, (puzzle, solution) in enumerate(
         get_sudoku_by_difficulty("Very Easy"), start=1
     ):
-        solve_start = perf_counter()
         solved_board, is_solved = solve_sudoku(puzzle)
-        total_solve_time += perf_counter() - solve_start
         is_correct = is_solved and np.array_equal(solved_board, solution)
         solved_count += 1 if is_correct else 0
 
         if count % 1000 == 0:
             print(
                 f"Tested: {count} cases. Successful: {solved_count}. "
-                f"Solve time: {total_solve_time:.3f}s. "
-                f"Average: {total_solve_time / count * 1000:.3f}ms/puzzle"
             )
-
-    elapsed = perf_counter() - run_start
     print(
         f"Finished: {count} cases. Successful: {solved_count}. "
-        f"Elapsed: {elapsed:.3f}s. Solve time: {total_solve_time:.3f}s"
     )
-    if count:
-        print(f"Average solve time: {total_solve_time / count * 1000:.3f}ms/puzzle")
