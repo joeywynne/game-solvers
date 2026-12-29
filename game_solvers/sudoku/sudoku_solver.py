@@ -1,5 +1,6 @@
 import numpy as np
 
+from game_solvers.sudoku.display import display_sudoku, display_sudoku_options
 from game_solvers.sudoku.readers import get_sudoku_by_difficulty
 
 
@@ -19,17 +20,17 @@ def get_possible_values(board: np.ndarray) -> np.ndarray:
     digits = set(range(1, 10))
     
     options = np.empty(board.shape, dtype=object)
-    for row, col in np.ndindex(board.shape):
-        value = board[row, col]
-        if value != 0:
-            options[row, col] = {value}
+    for row, values in enumerate(board):
+        for col, value in enumerate(values):
+            if value != 0:
+                options[row, col] = {value}
 
-        else:
-            box = (row // 3) * 3 + col // 3
-            options[row, col] = (
-                digits - row_sets[row] - col_sets[col] - box_sets[box]
-            )
-        
+            else:
+                box = (row // 3) * 3 + col // 3
+                options[row, col] = (
+                    digits - row_sets[row] - col_sets[col] - box_sets[box]
+                )
+            
     return options
 
 
@@ -40,71 +41,102 @@ def get_subgrid_values(board:np.ndarray, row: int, col: int) -> set:
         board[sg_row: sg_row + 3, sg_col: sg_col + 3].ravel()
     )
 
-def one_value_options(board: np.ndarray, options: np.ndarray) -> np.ndarray:
+def assign_board_value(board: np.ndarray, options: np.ndarray, row: int, col: int, value: int):
+    """Assign value to cell in board and remove it from other options"""
+    board[row, col] = value
+    for option in options[row]:
+        option.discard(value)
+    for option in options[:, col]:
+        option.discard(value)
+    
+    sg_row = 3 * (row // 3)
+    sg_col = 3 * (col // 3)
+    for option in options[sg_row:sg_row + 3, sg_col:sg_col + 3].flat:
+        option.discard(value)
+
+    # Restore assigned cell
+    options[row, col] = {value}
+
+    return board, options
+
+def apply_naked_singles(board: np.ndarray, options: np.ndarray) -> np.ndarray:
+    """If any of the options are len() = 1 then assign the value"""
     altered = False
     for j, row in enumerate(options):
         for i, cell_options in enumerate(row):
             if len(cell_options) == 1 and board[j, i] == 0:
-                board[j, i] = next(iter(cell_options))
+                board, options = assign_board_value(board, options, j, i, next(iter(cell_options)))
                 altered = True
-    return board, altered
+    return board, options, altered
+
+
+def apply_hidden_singles(board: np.ndarray, options: np.ndarray) -> np.ndarray:
+    altered = False
+    # Rows
+    for row_idx, row in enumerate(options):
+        for value in range(1, 10):
+            col_idx = value_in_exactly_one_option(value, row)
+            if col_idx is None or board[row_idx, col_idx] != 0:
+                continue
+            board, options = assign_board_value(board, options, row_idx, col_idx, value)
+            altered = True
+
+    #  Cols
+    for col_idx, col in enumerate(options.T):
+        for value in range(1, 10):
+            row_idx = value_in_exactly_one_option(value, col)
+            if row_idx is None or board[row_idx, col_idx] != 0:
+                continue
+            board, options = assign_board_value(board, options, row_idx, col_idx, value)
+            altered = True
+
+    # Subgrids
+    for sg_idx, subgrid in enumerate(sub_grids(options)):
+        flat_options = subgrid.ravel()
+        for value in range(1, 10):
+            sg_internal_idx = value_in_exactly_one_option(value, flat_options)
+            if sg_internal_idx is None:
+                continue
+
+            row_idx = (sg_idx // 3) * 3 + sg_internal_idx // 3
+            col_idx = (sg_idx % 3) * 3 + sg_internal_idx % 3
+
+            if board[row_idx, col_idx] != 0:
+                continue
+
+            board, options = assign_board_value(board, options, row_idx, col_idx, value)
+            altered = True
+    return board, options, altered
 
 
 def solve_sudoku(board: np.ndarray) -> np.ndarray:
+    altered = False
+    option_grid = get_possible_values(board)
+    
     while 0 in board:
-        altered = False
-        option_grid = get_possible_values(board)
-
-        # If any of the options are len() = 1 then assign the value
-        board, altered = one_value_options(board, option_grid)
+        board, option_grid, altered = apply_naked_singles(board, option_grid)
         if altered:
+            # Allow us to run multiple passes of naked_singles
             continue
 
-        # If a value only exists in one cell of the row/col/subgrid
-        # Rows
-        for row_idx, row in enumerate(option_grid):
-            for value in range(1, 10):
-                col_idx = value_in_exactly_one_option(value, row)
-                if col_idx is None or board[row_idx, col_idx] != 0:
-                    continue
-                board[row_idx, col_idx] = value
-                altered = True
-
-        #  Cols
-        for col_idx, col in enumerate(option_grid.T):
-            for value in range(1, 10):
-                row_idx = value_in_exactly_one_option(value, col)
-                if row_idx is None or board[row_idx, col_idx] != 0:
-                    continue
-                board[row_idx, col_idx] = value
-                altered = True
-
-        # Subgrids
-        for sg_idx, subgrid in enumerate(sub_grids(option_grid)):
-            for value in range(1, 10):
-                sg_internal_idx = value_in_exactly_one_option(value, subgrid.ravel())
-                if sg_internal_idx is None:
-                    continue
-
-                row_idx = (sg_idx // 3) * 3 + sg_internal_idx // 3
-                col_idx = (sg_idx % 3) * 3 + sg_internal_idx % 3
-
-                if board[row_idx, col_idx] != 0:
-                    continue
-
-                board[row_idx, col_idx] = value
-                altered = True
+        # Hidden Singles
+        board, option_grid, altered = apply_hidden_singles(board, option_grid)
 
         if not altered:
-            # We have not found a solution
             break
+
     return board, 0 not in board
 
 
 def value_in_exactly_one_option(value: int, options: list[set]) -> int | None:
-    value_in_options = [value in o for o in options]
-    if sum(value_in_options) == 1:
-        return value_in_options.index(True)
+    match = None
+    for index, cell_options in enumerate(options):
+        if value in cell_options:
+            if match is not None:
+                # Second time - exit
+                return None
+            match = index
+    return match
 
 
 if __name__ == "__main__":
@@ -116,6 +148,9 @@ if __name__ == "__main__":
         solved_board, is_solved = solve_sudoku(puzzle)
         is_correct = is_solved and np.array_equal(solved_board, solution)
         solved_count += 1 if is_correct else 0
+
+        if not is_solved:
+            display_sudoku(solved_board, start_board=puzzle, solutions=solution)
 
         if count % 1000 == 0:
             print(

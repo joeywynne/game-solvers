@@ -8,8 +8,6 @@ def _draw_sudoku_board(sudoku_board: np.ndarray) -> Axes:
     ax.matshow(np.ones((9, 9)), cmap="Greys", alpha=0.1)
     for i in range(9):
         for j in range(9):
-            print(i, j)
-            print(sudoku_board)
             value = sudoku_board[i, j]
             if value != 0:
                 ax.text(j, i, str(value), va="center", ha="center")
