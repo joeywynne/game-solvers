@@ -1,3 +1,5 @@
+from collections import Counter
+
 import numpy as np
 
 from game_solvers.sudoku.display import display_sudoku, display_sudoku_options
@@ -6,8 +8,8 @@ from game_solvers.sudoku.readers import get_sudoku_by_difficulty
 
 class Solver:
     def __init__(self, board: np.ndarray, solution: np.ndarray | None = None):
-        self.board = board
-        self.start_board = board.copy()
+        self.board = board.copy()
+        self.start_board = board
         self.solution = solution
         self.option_grid = get_possible_values(board)
 
@@ -45,43 +47,32 @@ class Solver:
         # Restore assigned cell
         self.option_grid[row, col] = {value}
 
-    def apply_hidden_singles(self) -> np.ndarray:
-        altered = False
+    def apply_hidden_singles(self) -> bool:
         # Rows
         for row_idx, row in enumerate(self.option_grid):
-            for value in range(1, 10):
-                col_idx = value_in_exactly_one_option(value, row)
-                if col_idx is None or self.board[row_idx, col_idx] != 0:
-                    continue
-                self.assign_board_value(row_idx, col_idx, value)
-                altered = True
+            for value, col_idx in find_hidden_singles(row).items():
+                if self.board[row_idx, col_idx] == 0:
+                    self.assign_board_value(row_idx, col_idx, value)
+                    return True
 
-        #  Cols
+        # Columns
         for col_idx, col in enumerate(self.option_grid.T):
-            for value in range(1, 10):
-                row_idx = value_in_exactly_one_option(value, col)
-                if row_idx is None or self.board[row_idx, col_idx] != 0:
-                    continue
-                self.assign_board_value(row_idx, col_idx, value)
-                altered = True
+            for value, row_idx in find_hidden_singles(col).items():
+                if self.board[row_idx, col_idx] == 0:
+                    self.assign_board_value(row_idx, col_idx, value)
+                    return True
 
         # Subgrids
         for sg_idx, subgrid in enumerate(sub_grids(self.option_grid)):
-            flat_options = subgrid.ravel()
-            for value in range(1, 10):
-                sg_internal_idx = value_in_exactly_one_option(value, flat_options)
-                if sg_internal_idx is None:
-                    continue
+            for value, internal_idx in find_hidden_singles(subgrid).items():
+                row_idx = (sg_idx // 3) * 3 + internal_idx // 3
+                col_idx = (sg_idx % 3) * 3 + internal_idx % 3
 
-                row_idx = (sg_idx // 3) * 3 + sg_internal_idx // 3
-                col_idx = (sg_idx % 3) * 3 + sg_internal_idx % 3
+                if self.board[row_idx, col_idx] == 0:
+                    self.assign_board_value(row_idx, col_idx, value)
+                    return True
 
-                if self.board[row_idx, col_idx] != 0:
-                    continue
-
-                self.assign_board_value(row_idx, col_idx, value)
-                altered = True
-        return altered
+        return False
     
 
     def solve_sudoku(self) -> tuple[np.ndarray, bool, bool]:
@@ -109,6 +100,21 @@ def sub_grids(board: np.ndarray) -> list[np.ndarray]:
         for j in range(0, 9, 3):
             grids.append(board[i:i+3, j:j+3])
     return grids
+
+
+def find_hidden_singles(options):
+    counts = Counter(
+        value
+        for cell_options in options.flat
+        for value in cell_options
+    )
+
+    return {
+        value: index
+        for index, cell_options in enumerate(options.flat)
+        for value in cell_options
+        if counts[value] == 1
+    }
 
 
 def get_possible_values(board: np.ndarray) -> np.ndarray:
