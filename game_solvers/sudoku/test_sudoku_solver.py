@@ -7,7 +7,6 @@ from itertools import islice
 from pathlib import Path
 from time import perf_counter
 
-import numpy as np
 from rich.progress import (
     BarColumn,
     MofNCompleteColumn,
@@ -18,7 +17,7 @@ from rich.progress import (
 )
 
 from game_solvers.sudoku.readers import get_sudoku_by_difficulty
-from game_solvers.sudoku.sudoku_solver import solve_sudoku
+from game_solvers.sudoku.sudoku_solver import Solver
 
 
 def main(
@@ -43,15 +42,16 @@ def main(
         puzzles = get_sudoku_by_difficulty(difficulty)
         for puzzle, solution in islice(puzzles, limit):
             solve_start = perf_counter()
+            sudoku_solver = Solver(puzzle, solution)
             if profiler is None:
-                board, is_solved = solve_sudoku(puzzle)
+                _, is_solved, is_correct = sudoku_solver.solve_sudoku()
             else:
-                board, is_solved = profiler.runcall(solve_sudoku, puzzle)
+                _, is_solved, is_correct = profiler.runcall(sudoku_solver.solve_sudoku)
             solve_time += perf_counter() - solve_start
             count += 1
             if not is_solved:
                 incomplete += 1
-            elif np.array_equal(board, solution):
+            elif is_correct:
                 solved += 1
             else:
                 incorrect += 1
