@@ -1,4 +1,4 @@
-from collections import Counter
+from collections import Counter, defaultdict
 
 import numpy as np
 
@@ -73,24 +73,73 @@ class Solver:
                     return True
 
         return False
+
+
+    def apply_naked_pairs(self):
+        """If there are 2 pairs in a row/col/subgrid
+        then neither value can be in any other cell in the row/col/subgrid
+        """
+        altered = False
+        for row in self.option_grid:
+            altered = self.eliminate_naked_pairs(row)
+
+        for col in self.option_grid.T:
+            altered = self.eliminate_naked_pairs(col)
+
+        for subgrid in sub_grids(self.option_grid):
+            altered = self.eliminate_naked_pairs(subgrid)
+        return altered
+
+    def eliminate_naked_pairs(self, options: np.ndarray):
+        pairs = defaultdict(list)
+
+        for idx, candidates in enumerate(options.flat):
+            if len(candidates) == 2:
+                pairs[frozenset(candidates)].append(idx)
+
+        altered = False
+
+        for pair, indices in pairs.items():
+            if len(indices) != 2:
+                continue
+            
+            # Remove pair values from all other cells
+            for idx, candidates in enumerate(options.flat):
+                if idx in indices:
+                    continue
+
+                if candidates.intersection(pair):
+                    candidates.difference_update(pair)
+                    altered = True
+
+        return altered
+
+    def apply_pointing_pairs(self):
+        pass
+
     
 
     def solve_sudoku(self) -> tuple[np.ndarray, bool, bool]:
         altered = False
         
         while not self.is_complete:
-            altered = self.apply_naked_singles()
-            if altered:
-                # Allow us to run multiple passes of naked_singles
+            if self.apply_naked_singles():
                 continue
 
             # Hidden Singles
-            altered = self.apply_hidden_singles()
+            if self.apply_hidden_singles():
+                continue
+
+            if self.apply_naked_pairs():
+                continue
+
+            if self.apply_pointing_pairs():
+                continue
 
             if not altered:
                 break
 
-        return self.board, self.is_complete, self.is_correct
+        return self.board, self.is_complete, self.is_correct, self.option_grid
 
 
 def sub_grids(board: np.ndarray) -> list[np.ndarray]:
@@ -161,14 +210,15 @@ if __name__ == "__main__":
     solved_count = 0
     count = 0
     for count, (puzzle, solution) in enumerate(
-        get_sudoku_by_difficulty("Very Easy"), start=1
+        get_sudoku_by_difficulty("Easy"), start=1
     ):  
         sudoku_solver = Solver(puzzle, solution)
-        solved_board, is_solved, is_correct = sudoku_solver.solve_sudoku()
+        solved_board, is_solved, is_correct, option_grid = sudoku_solver.solve_sudoku()
         solved_count += 1 if is_correct else 0
 
         if not is_solved:
             display_sudoku(solved_board, start_board=puzzle, solutions=solution)
+            display_sudoku_options(solved_board, option_grid)
 
         if count % 1000 == 0:
             print(
