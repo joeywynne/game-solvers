@@ -81,13 +81,13 @@ class Solver:
         """
         altered = False
         for row in self.option_grid:
-            altered = self.eliminate_naked_pairs(row)
+            altered |= self.eliminate_naked_pairs(row)
 
         for col in self.option_grid.T:
-            altered = self.eliminate_naked_pairs(col)
+            altered |= self.eliminate_naked_pairs(col)
 
         for subgrid in sub_grids(self.option_grid):
-            altered = self.eliminate_naked_pairs(subgrid)
+            altered |= self.eliminate_naked_pairs(subgrid)
         return altered
 
     def eliminate_naked_pairs(self, options: np.ndarray):
@@ -115,8 +115,48 @@ class Solver:
         return altered
 
     def apply_pointing_pairs(self):
-        pass
+        """Includes pointing triples"""
+        altered = False
+        for sg_idx, subgrid in enumerate(sub_grids(self.option_grid)):
+            sg_row = (sg_idx // 3) * 3
+            sg_col = (sg_idx % 3) * 3
+            
+            for value in range(1, 10):
+                indices = [
+                    idx
+                    for idx, candidates in enumerate(subgrid.flat)
+                    if value in candidates
+                    and self.board[sg_row + idx // 3, sg_col + idx % 3] == 0
+                ]
 
+                if len(indices) < 2:
+                    continue
+
+                rows = {sg_row + idx // 3 for idx in indices}
+                cols = {sg_col + idx % 3 for idx in indices}
+                    
+                if len(rows) == 1:
+                    row = next(iter(rows))
+
+                    for col in range(9):
+                        if sg_col <= col < sg_col + 3:
+                            continue
+
+                        if value in self.option_grid[row, col]:
+                            self.option_grid[row, col].discard(value)
+                            altered = True
+
+                if len(cols) == 1:
+                    col = next(iter(cols))
+
+                    for row in range(9):
+                        if sg_row <= row < sg_row + 3:
+                            continue
+
+                        if value in self.option_grid[row, col]:
+                            self.option_grid[row, col].discard(value)
+                            altered = True
+        return altered
     
 
     def solve_sudoku(self) -> tuple[np.ndarray, bool, bool]:
@@ -219,6 +259,7 @@ if __name__ == "__main__":
         if not is_solved:
             display_sudoku(solved_board, start_board=puzzle, solutions=solution)
             display_sudoku_options(solved_board, option_grid)
+            print(option_grid)
 
         if count % 1000 == 0:
             print(
